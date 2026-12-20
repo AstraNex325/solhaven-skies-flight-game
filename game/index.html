@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solhaven Skies — 6 modes · 12 campaign missions · 6 biomes · 5 aircraft · 15 achievements</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #79b5e8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f8ff; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, rgba(10,38,78,0.30), rgba(6,24,52,0.55)); z-index: 5; }
+  .hidden { display: none !important; }
+  #menu-panel { width: min(1120px, 96vw); max-height: 96vh; overflow-y: auto; border-radius: 22px;
+    background: rgba(8, 26, 52, 0.88); border: 1.5px solid rgba(150,200,255,0.5);
+    box-shadow: 0 24px 70px rgba(0,20,50,0.55); padding: 26px 32px 22px; }
+  #game-title { font-size: 54px; font-weight: 900; letter-spacing: 0.5px; line-height: 1.02;
+    background: linear-gradient(90deg, #ffe9a8, #ffb02e 55%, #ff7a3c);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #game-subtitle { font-size: 17px; font-weight: 700; color: #cfe6ff; margin: 6px 0 4px; }
+  #counts-line { font-size: 15px; font-weight: 800; color: #ffb02e; letter-spacing: 0.4px; }
+  .section-label { font-size: 13px; font-weight: 900; letter-spacing: 2px; color: #8fc7ff;
+    margin: 18px 0 8px; text-transform: uppercase; }
+  #mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .mode-card { text-align: left; border-radius: 16px; padding: 14px 16px; cursor: pointer;
+    background: linear-gradient(160deg, rgba(38,92,160,0.85), rgba(16,48,92,0.9));
+    border: 1.5px solid rgba(150,200,255,0.35); color: #f4f8ff; transition: transform .12s, border-color .12s; }
+  .mode-card:hover { transform: translateY(-2px); border-color: #ffb02e; }
+  .mode-card .icon { font-size: 26px; }
+  .mode-card h3 { font-size: 19px; font-weight: 900; margin: 4px 0 3px; }
+  .mode-card .goal { font-size: 13.5px; font-weight: 700; color: #ffe2a8; }
+  .mode-card .detail { font-size: 12.5px; color: #c9def7; margin-top: 4px; line-height: 1.35; }
+  .mode-card .meta { font-size: 11.5px; font-weight: 800; color: #8fc7ff; margin-top: 7px; letter-spacing: 0.4px; }
+  #campaign-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  .mission-card { text-align: left; border-radius: 12px; padding: 10px 12px; cursor: pointer;
+    background: rgba(20,56,104,0.85); border: 1px solid rgba(150,200,255,0.3); color: #f4f8ff; }
+  .mission-card:hover { border-color: #ffb02e; }
+  .mission-card.locked { opacity: 0.45; cursor: default; }
+  .mission-card h4 { font-size: 14.5px; font-weight: 900; }
+  .mission-card .brief { font-size: 11.5px; color: #c9def7; line-height: 1.3; margin-top: 2px; }
+  .mission-card .stars { color: #ffb02e; font-size: 14px; letter-spacing: 2px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+    background: rgba(20,56,104,0.85); border: 1.5px solid rgba(150,200,255,0.35); color: #eaf4ff; }
+  .chip.selected { background: #ffb02e; color: #3a2400; border-color: #ffe2a8; }
+  #achievement-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { font-size: 11.5px; font-weight: 800; border-radius: 8px; padding: 5px 9px;
+    background: rgba(255,255,255,0.10); color: #a9c6e8; border: 1px solid rgba(150,200,255,0.25); }
+  .badge.earned { background: rgba(255,176,46,0.9); color: #3a2400; }
+  #menu-footer { display: flex; justify-content: space-between; gap: 18px; margin-top: 18px;
+    font-size: 13px; color: #c9def7; line-height: 1.55; }
+  #menu-footer b { color: #ffe2a8; }
+  .big-button { font-size: 17px; font-weight: 900; border: none; border-radius: 14px; cursor: pointer;
+    padding: 13px 30px; background: linear-gradient(180deg, #ffc44d, #ff8a2a); color: #3a2400;
+    box-shadow: 0 6px 20px rgba(255,140,40,0.45); }
+  .big-button:hover { filter: brightness(1.07); }
+  .ghost-button { font-size: 15px; font-weight: 800; border-radius: 14px; cursor: pointer;
+    padding: 12px 22px; background: rgba(20,56,104,0.9); color: #eaf4ff;
+    border: 1.5px solid rgba(150,200,255,0.45); }
+  .card { width: min(560px, 94vw); border-radius: 22px; padding: 30px 36px; text-align: center;
+    background: rgba(8,26,52,0.92); border: 1.5px solid rgba(150,200,255,0.5);
+    box-shadow: 0 24px 70px rgba(0,20,50,0.55); }
+  .card h2 { font-size: 36px; font-weight: 900; color: #ffe2a8; }
+  .card .score-big { font-size: 58px; font-weight: 900; margin: 8px 0 2px; }
+  .card .stars-big { font-size: 40px; color: #ffb02e; letter-spacing: 8px; }
+  .card p { color: #c9def7; font-size: 15px; line-height: 1.55; margin: 8px 0; }
+  .card .notes { text-align: left; margin: 12px auto; width: fit-content; font-size: 15px; line-height: 1.7; }
+  .button-row { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+  #toast { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6;
+    background: rgba(8,26,52,0.92); border: 1.5px solid #ffb02e; color: #ffe2a8;
+    font-weight: 900; font-size: 17px; border-radius: 14px; padding: 12px 24px; pointer-events: none; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 62%, rgba(4,16,36,0.34) 100%); }
+  kbd { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35);
+    border-bottom-width: 2.5px; border-radius: 5px; padding: 0 6px; font-family: inherit; font-weight: 800; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<canvas id="hud"></canvas>
+
+<div id="menu" class="overlay">
+  <div id="menu-panel">
+    <div id="game-title">Solhaven Skies</div>
+    <div id="game-subtitle">A harbour-town flight game — rings over the rooftops, parcels on the quay,
+      gates down the canyon, and a dusk approach with the runway lights lit.</div>
+    <div id="counts-line"></div>
+
+    <div class="section-label">Sortie modes — click to fly</div>
+    <div id="mode-grid"></div>
+
+    <div class="section-label">Campaign — 12 missions, earn stars to unlock the next</div>
+    <div id="campaign-grid"></div>
+
+    <div class="section-label">Aircraft</div>
+    <div id="aircraft-row" class="chip-row"></div>
+    <div class="section-label">Biome (free choice for Ring Circuit &amp; Orb Drift)</div>
+    <div id="biome-row" class="chip-row"></div>
+
+    <div class="section-label">Achievements</div>
+    <div id="achievement-row"></div>
+
+    <div id="menu-footer">
+      <div>
+        <b>Fly:</b> <kbd>↑</kbd><kbd>↓</kbd> pitch · <kbd>←</kbd><kbd>→</kbd> bank · mouse steers too ·
+        <kbd>Shift</kbd>/<kbd>Ctrl</kbd> throttle · <kbd>G</kbd> gear · <kbd>F</kbd> flaps ·
+        <kbd>Space</kbd> drop crate / brake · <kbd>C</kbd> cockpit · <kbd>P</kbd> pause · <kbd>M</kbd> mute<br>
+        <span id="logbook-line"></span>
+      </div>
+      <button id="quick-fly" class="big-button">▶ Quick flight</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="card">
+    <h2>Paused</h2>
+    <p id="pause-summary"></p>
+    <div class="button-row">
+      <button id="resume" class="big-button">Resume</button>
+      <button id="restart" class="ghost-button">Restart sortie</button>
+      <button id="quit-to-menu" class="ghost-button">Hangar menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="overlay hidden">
+  <div class="card">
+    <h2 id="results-title">Sortie complete</h2>
+    <div class="stars-big" id="results-stars"></div>
+    <div class="score-big" id="results-score">0</div>
+    <p id="results-summary"></p>
+    <div class="notes" id="results-notes"></div>
+    <div class="button-row">
+      <button id="fly-again" class="big-button">Fly again</button>
+      <button id="results-menu" class="ghost-button">Hangar menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
